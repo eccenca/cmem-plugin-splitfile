@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 ### Changed
 
 - use `cmem-client` instead of `cmem-cmempy` for all Corporate Memory API access
-- Update template to v8.5.0
+- Update template to v10.2.1: uv replaces poetry for builds and dependency management
 - Do not delete input file on "Input file is empty" if "Delete input file" parameter is set.
 - Better process termination when cancelling workflow
 

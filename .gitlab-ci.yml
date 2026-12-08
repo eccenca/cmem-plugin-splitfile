@@ -1,22 +1,47 @@
 ---
 default:
-  image: docker-registry.eccenca.com/eccenca-python:v3.13.13
+  image: docker-registry.eccenca.com/eccenca-python:v3.13.18-1
   # all jobs can be interrupted in case a new commit is pushed
   interruptible: true
-  before_script:
-    # make sure poetry creates virtual environment as .venv
-    - poetry config virtualenvs.in-project true
-  cache:
-    # cache the virtual environment based on the poetry lock file
+  cache: &uv-cache
+    # cache uv's package cache, keyed on uv.lock - a job that sets its own
+    # cache: replaces this one instead of adding to it, so a job below that
+    # does lists *uv-cache again
     key:
       files:
-        - poetry.lock
+        - uv.lock
     paths:
-      - .venv
+      - .uv-cache
+  after_script:
+    - uv cache prune --ci
+
+variables:
+  # uv's cache has to live inside the project directory to be cacheable here
+  UV_CACHE_DIR: .uv-cache
+  # jobs fail instead of silently re-resolving when uv.lock is out of date
+  UV_LOCKED: "1"
+  # global, because a submodule a project vendors build assets from has to be
+  # checked out for EVERY job, not only the one that obviously uses it: a
+  # TaskfileCustom.yaml that includes a Taskfile from the submodule makes every
+  # `task` invocation depend on it, so `task check:ruff` fails with
+  # `No Taskfile found` without the checkout. A no-op for the projects that
+  # have no submodules; override it per job where a checkout is unwanted.
+  GIT_SUBMODULE_STRATEGY: recursive
 
 stages:
   - test
   - build
+
+# Project specific jobs belong in .gitlab-ci-custom.yml, which is included when
+# that file exists - the same convention as TaskfileCustom.yaml. It can add jobs
+# and add keys to the jobs below, but not replace a key they already set, and
+# the stages list above wins over an included one, so a custom job uses one of
+# those stages or the always available .pre / .post.
+include:
+  - local: .gitlab-ci-custom.yml
+    rules:
+      - exists:
+          - .gitlab-ci-custom.yml
 
 ruff:
   stage: test
@@ -68,8 +93,9 @@ trivy:
   script:
     - task check:trivy
   cache:
-    paths:
-      - .trivycache/
+    - *uv-cache
+    - paths:
+        - .trivycache/
 
 build:
   stage: build

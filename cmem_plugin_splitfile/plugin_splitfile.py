@@ -309,7 +309,7 @@ class SplitFilePlugin(WorkflowPlugin):
                     delete_fn()
                     self.log.info(f"Deleted: {name}")
                 except Exception as e:  # noqa: BLE001
-                    self.log.error(f"Failed to delete {name}: {e}")  # noqa: TRY400
+                    self.log.error(f"Failed to delete {name}: {e}")
             elif self.group_prefix:
                 numbers.append(int(m.group(1)))
 

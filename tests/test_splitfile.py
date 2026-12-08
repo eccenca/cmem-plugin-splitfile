@@ -1,5 +1,6 @@
 """Plugin tests."""
 
+import os
 from collections.abc import Generator
 from contextlib import suppress
 from filecmp import cmp
@@ -15,6 +16,7 @@ from cmem_client.repositories.protocols.import_item import ImportConflictPolicy
 from cmem_plugin_base.testing import TestExecutionContext
 
 from cmem_plugin_splitfile.plugin_splitfile import SPLIT_ZERO_FILL, SplitFilePlugin
+from cmem_plugin_splitfile.split_by_grouped_prefix import GroupTooLargeError, SplitGroupedPrefix
 
 from . import __path__
 
@@ -22,6 +24,11 @@ UUID4 = "fc26980a17144b20ad8138d2493f0c2b"
 PROJECT_ID = f"project_{UUID4}"
 TEST_FILENAME = f"{UUID4}.nt"
 CUSTOM_DIR = Path(__path__[0]) / PROJECT_ID / "custom"
+
+needs_cmem = pytest.mark.skipif(
+    os.environ.get("CMEM_BASE_URI", "") == "",
+    reason="Needs eccenca Corporate Memory configuration",
+)
 
 
 def get_client() -> Client:
@@ -116,6 +123,7 @@ def setup_no_file() -> Generator[None, Any]:
     client.projects.delete_item(PROJECT_ID)
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_filesystem_size() -> None:
     """Test split by size using file system"""
@@ -137,6 +145,7 @@ def test_filesystem_size() -> None:
         raise OSError("Input file deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_filesystem_size_custom_target() -> None:
     """Test split by size using file system"""
@@ -159,6 +168,7 @@ def test_filesystem_size_custom_target() -> None:
         raise OSError("Input file deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_api")
 def test_api_size_custom_target() -> None:
     """Test split by size using file system"""
@@ -180,6 +190,7 @@ def test_api_size_custom_target() -> None:
     read_resource(TEST_FILENAME)
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_filesystem_size_header() -> None:
     """Test split by size with header using file system"""
@@ -202,6 +213,7 @@ def test_filesystem_size_header() -> None:
         raise OSError("Input file deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_api")
 def test_api_size() -> None:
     """Test split by size using API"""
@@ -225,6 +237,7 @@ def test_api_size() -> None:
     read_resource(TEST_FILENAME)
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_filesystem_size_delete() -> None:
     """Test split by size using file system and delete input file"""
@@ -247,6 +260,7 @@ def test_filesystem_size_delete() -> None:
         raise FileExistsError("Input file not deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_api")
 def test_api_size_delete() -> None:
     """Test split by size using API and delete input file"""
@@ -272,6 +286,7 @@ def test_api_size_delete() -> None:
         read_resource(TEST_FILENAME)
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_filesystem_lines() -> None:
     """Test split by lines using file system"""
@@ -290,6 +305,7 @@ def test_filesystem_lines() -> None:
         )
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_filesystem_lines_header() -> None:
     """Test split by lines with header using file system"""
@@ -309,6 +325,7 @@ def test_filesystem_lines_header() -> None:
         )
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_group_prefix_filesystem_delete_previous() -> None:
     """Test split by size using file system"""
@@ -332,6 +349,7 @@ def test_group_prefix_filesystem_delete_previous() -> None:
         raise OSError("Input file deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_group_prefix_filesystem_increment() -> None:
     """Test split by size using file system"""
@@ -355,6 +373,7 @@ def test_group_prefix_filesystem_increment() -> None:
         raise OSError("Input file deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_api")
 def test_group_prefix_api_delete_previous() -> None:
     """Test split by size using file system"""
@@ -380,6 +399,7 @@ def test_group_prefix_api_delete_previous() -> None:
     read_resource(TEST_FILENAME)
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_api")
 def test_group_prefix_api_increment() -> None:
     """Test split by size using file system"""
@@ -405,6 +425,7 @@ def test_group_prefix_api_increment() -> None:
     read_resource(TEST_FILENAME)
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_api")
 def test_api_empty_file_delete_previous() -> None:
     """Test split by size using API"""
@@ -420,6 +441,7 @@ def test_api_empty_file_delete_previous() -> None:
     read_resource(TEST_FILENAME)
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_api")
 def test_api_empty_file() -> None:
     """Test split by size using API"""
@@ -437,6 +459,7 @@ def test_api_empty_file() -> None:
     read_resource(TEST_FILENAME)
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_filesystem_empty_file() -> None:
     """Test empty input file using file system"""
@@ -453,6 +476,7 @@ def test_filesystem_empty_file() -> None:
         raise OSError("Input file deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_filesystem_empty_file_delete_previous() -> None:
     """Test empty input file using file system"""
@@ -471,6 +495,7 @@ def test_filesystem_empty_file_delete_previous() -> None:
         raise OSError("Input file deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_delete_previous_files_filesystem() -> None:
     """Test delete previous result using file system"""
@@ -491,6 +516,7 @@ def test_delete_previous_files_filesystem() -> None:
             raise OSError("File not deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_delete_previous_files_custom_target_filesystem() -> None:
     """Test delete previous result using file system"""
@@ -512,6 +538,7 @@ def test_delete_previous_files_custom_target_filesystem() -> None:
             raise OSError("File not deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_api")
 def test_delete_previous_files_custom_target_api() -> None:
     """Test delete previous result using API"""
@@ -533,6 +560,7 @@ def test_delete_previous_files_custom_target_api() -> None:
             raise OSError("File not deleted.")
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_api")
 def test_delete_previous_files_api() -> None:
     """Test delete previous result using API"""
@@ -630,7 +658,107 @@ def test_parameter_validation() -> None:
             group_prefix=True,
         )
 
+    # Messages of several errors are joined with a space, each keeping its period
+    with pytest.raises(
+        ValueError,
+        match=(
+            r'^Grouping lines with the same prefix does not support size unit "lines"\. '
+            rf"Directory {projects_path} does not exist\.$"
+        ),
+    ):
+        SplitFilePlugin(
+            input_filename="file",
+            chunk_size=3,
+            size_unit="lines",
+            use_directory=True,
+            projects_path=projects_path,
+            group_prefix=True,
+        )
 
+    # The custom target directory is validated when the API is used as well
+    with pytest.raises(ValueError, match='Invalid path for parameter "Custom target directory"'):
+        SplitFilePlugin(
+            input_filename="file",
+            chunk_size=3,
+            size_unit="KB",
+            use_directory=False,
+            custom_target_directory="?",
+        )
+
+
+def read_groups(path: Path) -> list[bytes]:
+    """Return the prefixes of the lines of a split file"""
+    return [line.split(None, 1)[0] for line in path.read_bytes().splitlines()]
+
+
+def test_group_prefix_keeps_groups_intact(tmp_path: Path) -> None:
+    """A group following a smaller one is moved to a new file as a whole"""
+    lines = (Path(__path__[0]) / "test_files" / TEST_FILENAME).read_bytes().splitlines(True)
+    groups: dict[bytes, list[bytes]] = {}
+    for line in lines:
+        groups.setdefault(line.split(None, 1)[0], []).append(line)
+    # subject3 (1500 bytes) before subject1 (2991 bytes): with 3 KB, subject1 does not
+    # fit into the rest of the first file and has to start the second one.
+    order = sorted(groups, key=lambda prefix: [b"3>", b"1>", b"2>", b"4>"].index(prefix[-2:]))
+    content = b"".join(line for prefix in order for line in groups[prefix])
+    input_file = tmp_path / "input.nt"
+    input_file.write_bytes(content)
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+
+    reported: list[tuple[str, int]] = []
+    split = SplitGroupedPrefix(inputfile=str(input_file), outputdir=str(output_dir))
+    split.splitzerofill = SPLIT_ZERO_FILL
+    split.bygroupedprefix(
+        maxsize=3 * 1024, callback=lambda path, size: reported.append((path, size))
+    )
+
+    files = sorted(output_dir.iterdir())
+    assert [Path(path) for path, _ in reported] == files
+    assert b"".join(file.read_bytes() for file in files) == content
+    seen: set[bytes] = set()
+    for file in files:
+        assert file.stat().st_size <= 3 * 1024
+        prefixes = set(read_groups(file))
+        assert not prefixes & seen, f"a group is split across files at {file.name}"
+        seen |= prefixes
+    assert [set(read_groups(file)) for file in files] == [
+        {order[0]},
+        {order[1]},
+        {order[2], order[3]},
+    ]
+
+
+def test_group_prefix_packs_groups(tmp_path: Path) -> None:
+    """Groups that fit together share a file"""
+    input_file = tmp_path / "input.nt"
+    input_file.write_bytes((Path(__path__[0]) / "test_files" / TEST_FILENAME).read_bytes())
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+
+    split = SplitGroupedPrefix(inputfile=str(input_file), outputdir=str(output_dir))
+    split.bygroupedprefix(maxsize=5 * 1024)
+
+    # subject1 (2991 bytes) and subject2 (1875 bytes) fit into 5 KB together
+    files = sorted(output_dir.iterdir())
+    assert [len(set(read_groups(file))) for file in files] == [2, 2]
+
+
+def test_group_prefix_group_too_large(tmp_path: Path) -> None:
+    """A group larger than the maximum file size is an error, and no file is reported"""
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+    reported: list[str] = []
+    split = SplitGroupedPrefix(
+        inputfile=str(Path(__path__[0]) / "test_files" / TEST_FILENAME),
+        outputdir=str(output_dir),
+    )
+    with pytest.raises(GroupTooLargeError, match="exceeds max file size"):
+        split.bygroupedprefix(maxsize=1024, callback=lambda path, _: reported.append(path))
+    assert reported == []
+
+
+@needs_cmem
 @pytest.mark.usefixtures("setup_filesystem")
 def test_group_prefix_size_error() -> None:
     """Test split by size using file system"""
@@ -641,6 +769,7 @@ def test_group_prefix_size_error() -> None:
         projects_path=__path__[0],
         use_directory=True,
         group_prefix=True,
+        delete_previous_result=True,
     )
 
     with pytest.raises(
@@ -649,7 +778,14 @@ def test_group_prefix_size_error() -> None:
     ):
         plugin.execute(inputs=[], context=TestExecutionContext(PROJECT_ID))
 
+    # A failed split keeps the previous result
+    for n in range(2):
+        assert (
+            Path(__path__[0]) / PROJECT_ID / "resources" / f"{UUID4}_00000000{n + 1}.nt"
+        ).is_file()
 
+
+@needs_cmem
 @pytest.mark.usefixtures("setup_no_file")
 def test_api_no_file() -> None:
     """Test missing input file using file system"""
@@ -664,6 +800,7 @@ def test_api_no_file() -> None:
         plugin.execute(inputs=[], context=TestExecutionContext(PROJECT_ID))
 
 
+@needs_cmem
 @pytest.mark.usefixtures("setup_no_file")
 def test_filesystem_no_file() -> None:
     """Test missing input file using file system"""

@@ -1,0 +1,122 @@
+---
+name: release
+description: Cut a release of this project - check the changelog, rename the Unreleased heading, commit, tag vX.Y.Z and push. Use when asked to release, tag, version or publish this project.
+---
+
+# Releasing cmem-plugin-splitfile
+
+The version is never written into a file. `uv-dynamic-versioning` derives it
+from the git tag, so **the annotated tag is the release**. `pyproject.toml`
+declares `dynamic = ["version"]` and carries no version at all; adding one
+there would break the build rather than set the version.
+
+Nothing is published automatically. This project has no publish step, so the
+tag and the changelog entry it points at *are* the release, and users install
+the package from the source they already use. If it should be published to
+PyPI, set `pypi` in `.copier-answers.yml` and run `copier update` - that
+generates the publish step - rather than publishing by hand from a laptop.
+
+Accepts an optional version argument, e.g. `/release 1.4.0`. Without one,
+derive it in step 2 and confirm with the user before tagging.
+
+## 1. Preflight
+
+Stop at the first failure and report it rather than fixing it silently.
+
+1. **Clean tree.** `git status --porcelain` is empty.
+2. **In sync.** `git fetch`, and the current branch is not behind its remote.
+3. **Checks pass.** `task check` is green. This is the state being released.
+4. **Changelog is ready.** `CHANGELOG.md` has a `## [Unreleased]` heading
+   followed by at least one `### Added|Changed|Deprecated|Removed|Fixed|Security`
+   section with at least one bullet.
+
+   Then confirm it is complete, by listing what changed since the last tag:
+
+   ```bash
+   git log --oneline "$(git describe --tags --abbrev=0)"..HEAD
+   ```
+
+   Anything a user would notice needs an entry. If something is missing, add it
+   before releasing rather than after.
+
+   `fatal: No names found` means this is the first release, which is fine - list
+   the whole history instead. `fatal: No tags can describe ...` means something
+   else, and step 5 is where to fix it.
+
+## 2. Derive the version
+
+Read the previous version from `git describe --tags --abbrev=0` and the nature
+of the change from the `## [Unreleased]` section, following
+[Semantic Versioning](https://semver.org/):
+
+- `### Removed` entries, or a change that breaks existing workflows or
+  configured parameters, mean a **major** bump.
+- `### Added` entries mean a **minor** bump.
+- Only `### Fixed`, `### Changed` or `### Security` entries mean a **patch**
+  bump.
+
+For a plugin, weigh compatibility from the user's point of view: renaming a
+parameter, removing a port or changing a default all break configured tasks in
+a live deployment, however small the diff looks.
+
+State the derived version and the reason, and let the user confirm.
+
+## 3. Release commit
+
+Rename the heading in `CHANGELOG.md`, keeping the bullets untouched:
+
+```markdown
+## [1.4.0] 2026-08-21
+```
+
+Use today's date in `YYYY-MM-DD`. Do not add a new empty `## [Unreleased]`
+section in the same commit - the next change adds it back.
+
+Commit exactly that change, with the version as the subject:
+
+```bash
+git commit -m "release 1.4.0" CHANGELOG.md
+```
+
+## 4. Tag and push
+
+The tag is annotated and named `vX.Y.Z`. Sign it if the user's git is
+configured for signing (`git config user.signingkey`):
+
+```bash
+git tag -a -m "release 1.4.0" v1.4.0
+git push && git push --tags
+```
+
+Always pass `-a`. A lightweight `git tag v1.4.0` succeeds silently and is not a
+release: no message, no tagger, no signature, and nothing in `task check` or
+the pipeline ever looks at a tag to tell you.
+
+Then confirm the tag reached the remote and that its pipeline is green.
+
+## 5. Leave the tag reachable
+
+Every later version is derived from the nearest tag **reachable from the commit
+being built**, so the branch work continues on has to be able to see this one.
+In git-flow it cannot by default: the tag sits on the production branch
+(`master`/`main`), while work continues on `develop`, which does not contain
+that merge commit.
+
+Check from the branch work continues on:
+
+```bash
+git switch develop && git describe --tags --abbrev=0
+```
+
+`fatal: No tags can describe ...` is the symptom, and it is a quiet one - the
+fallback base is used instead of the release, so a project that has cut three
+releases keeps building as `0.0.1.devN+hash` and nothing fails. Merging the
+production branch back is what fixes it, and it belongs to finishing the
+release rather than to a later tidy-up:
+
+```bash
+git switch develop && git merge --no-ff master && git push
+```
+
+A project that releases from the branch it works on has nothing to do here -
+confirm the describe above answers with the new tag and stop.

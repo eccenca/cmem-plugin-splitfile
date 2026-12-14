@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - Option to delete result from previous split of an input file with the same filename
 - Option to group lines with the same prefix in the same file when processing sorted input
 - Validate size unit parameter.
+- Temporary directory parameter, for the intermediate files: the split files, and the input file downloaded through the API
 
 ### Changed
 
@@ -20,6 +21,12 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - Update template to v10.4.0: uv replaces poetry for builds and dependency management
 - Do not delete input file on "Input file is empty" if "Delete input file" parameter is set.
 - Better process termination when cancelling workflow
+
+### Fixed
+
+- Splitting a large file no longer fills `/tmp`, which on Kubernetes could evict and restart the whole DataIntegration pod
+  - The intermediate files now go to a temporary folder in the internal projects directory, on the same volume as the input, unless a temporary directory is set
+  - If that directory is not available, the system's temporary directory is used as before, with a warning in the log
 
 ## [1.0.3] 2025-02-11
 

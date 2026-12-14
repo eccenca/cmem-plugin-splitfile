@@ -6,7 +6,9 @@ from contextlib import suppress
 from filecmp import cmp
 from pathlib import Path
 from shutil import copy, rmtree
+from tempfile import TemporaryDirectory
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from cmem_client.client import Client
@@ -813,3 +815,55 @@ def test_filesystem_no_file() -> None:
     )
     with pytest.raises(FileNotFoundError, match=f'Input file "{TEST_FILENAME}" not found.'):
         plugin.execute(inputs=[], context=TestExecutionContext(PROJECT_ID))
+
+
+def test_temp_parent(tmp_path: Path) -> None:
+    """Test where the temporary directory for the intermediate files is created"""
+    plugin = SplitFilePlugin(input_filename="file", chunk_size=3, projects_path=str(tmp_path))
+    assert plugin.temp_parent() == str(tmp_path)
+
+    custom = tmp_path / "custom"
+    plugin = SplitFilePlugin(
+        input_filename="file", chunk_size=3, projects_path=str(tmp_path), temp_dir=str(custom)
+    )
+    assert plugin.temp_parent() == str(custom)
+
+    plugin = SplitFilePlugin(input_filename="file", chunk_size=3, projects_path=f"/{UUID4}")
+    assert plugin.temp_parent() is None
+
+
+def test_temp_dir_validation() -> None:
+    """Test the validation of the temporary directory"""
+    with pytest.raises(ValueError, match='Invalid path for parameter "Temporary directory"'):
+        SplitFilePlugin(input_filename="file", chunk_size=3, temp_dir="?")
+
+    temp_dir = f"/{UUID4}"
+    with pytest.raises(ValueError, match=f"Directory {temp_dir} does not exist"):
+        SplitFilePlugin(
+            input_filename="file", chunk_size=3, temp_dir=temp_dir
+        ).check_directories_exist()
+
+
+@needs_cmem
+@pytest.mark.usefixtures("setup_api")
+def test_api_size_temp_dir(tmp_path: Path) -> None:
+    """Test that the intermediate files are kept in the temporary directory, and removed"""
+    with patch(
+        "cmem_plugin_splitfile.plugin_splitfile.TemporaryDirectory", wraps=TemporaryDirectory
+    ) as temporary_directory:
+        SplitFilePlugin(
+            input_filename=TEST_FILENAME,
+            chunk_size=3,
+            size_unit="KB",
+            projects_path=__path__[0],
+            temp_dir=str(tmp_path),
+            use_directory=False,
+        ).execute(inputs=[], context=TestExecutionContext(PROJECT_ID))
+
+    assert temporary_directory.call_args.kwargs["dir"] == str(tmp_path)
+    assert list(tmp_path.iterdir()) == []
+    for n in range(3):
+        assert (
+            read_resource(f"{UUID4}_00000000{n + 1}.nt")
+            == (Path(__path__[0]) / "test_files" / f"{UUID4}_size_00000000{n + 1}.nt").read_bytes()
+        )

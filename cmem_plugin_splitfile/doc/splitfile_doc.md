@@ -33,5 +33,5 @@ a subdirectory with the name of the project identifier.
 
 ### Internal projects directory
 
-The path to the internal projects directory. If "Use internal projects directory" is disabled,
-this parameter has no effect.
+The path to the internal projects directory. Unless a temporary directory is set, the intermediate
+files are kept in a temporary folder in it, even if "Use internal projects directory" is disabled.

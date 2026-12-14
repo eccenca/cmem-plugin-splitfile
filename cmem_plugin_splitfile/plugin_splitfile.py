@@ -1,5 +1,6 @@
 """A task splitting a text file into multiple parts with a specified size"""
 
+import os
 import re
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
@@ -73,7 +74,7 @@ def validate_chunk_size(
 
 
 def validate_directories(
-    use_directory: bool, projects_path: str, custom_target_directory: str
+    use_directory: bool, projects_path: str, custom_target_directory: str, temp_dir: str = ""
 ) -> list[str]:
     """Validate the directory parameters"""
     errors = []
@@ -84,6 +85,8 @@ def validate_directories(
             errors.append(f"Directory {projects_path} does not exist.")
     if custom_target_directory and not is_valid_filepath(custom_target_directory.removeprefix("/")):
         errors.append('Invalid path for parameter "Custom target directory".')
+    if temp_dir and not is_valid_filepath(temp_dir.removeprefix("/")):
+        errors.append('Invalid path for parameter "Temporary directory".')
     return errors
 
 
@@ -147,8 +150,21 @@ def validate_directories(
             param_type=StringParameterType(),
             name="projects_path",
             label="Internal projects directory",
-            description="""The path to the internal projects directory. If "Use internal projects
-            directory" is disabled, this parameter has no effect.""",
+            description="""The path to the internal projects directory. Unless a temporary
+            directory is set, the intermediate files are kept in a temporary folder in it, even if
+            "Use internal projects directory" is disabled.""",
+            advanced=True,
+        ),
+        PluginParameter(
+            param_type=StringParameterType(),
+            name="temp_dir",
+            label="Temporary directory",
+            description="""The directory in which the intermediate files are kept: the split files
+            before they are moved or uploaded, and the input file downloaded through the API. These
+            add up to twice the size of the input file. Leave empty to use a temporary folder in
+            the internal projects directory, or the system default if that directory is not
+            available. Do not use `/tmp` for large files: it is usually small, and on Kubernetes,
+            exceeding its size limit evicts the whole DataIntegration pod.""",
             advanced=True,
         ),
         PluginParameter(
@@ -184,6 +200,7 @@ class SplitFilePlugin(WorkflowPlugin):
         delete_input_file: bool = False,
         use_directory: bool = False,
         projects_path: str = DEFAULT_PROJECT_DIR,
+        temp_dir: str = "",
         custom_target_directory: str = "",
         delete_previous_result: bool = False,
     ) -> None:
@@ -192,7 +209,9 @@ class SplitFilePlugin(WorkflowPlugin):
         if not is_valid_filepath(input_filename):
             errors.append('Invalid filename for parameter "Input filename".')
         errors += validate_chunk_size(chunk_size, size_unit, group_prefix, include_header)
-        errors += validate_directories(use_directory, projects_path, custom_target_directory)
+        errors += validate_directories(
+            use_directory, projects_path, custom_target_directory, temp_dir
+        )
         if errors:
             raise ValueError(" ".join(errors))
 
@@ -201,6 +220,7 @@ class SplitFilePlugin(WorkflowPlugin):
         self.size = int(chunk_size * SIZE_UNIT_FACTORS[size_unit])
         self.group_prefix = group_prefix
         self.projects_path = Path(projects_path)
+        self.temp_dir = temp_dir
         self.custom_target_directory = custom_target_directory
         self.include_header = include_header
         self.delete_input_file = delete_input_file
@@ -411,6 +431,30 @@ class SplitFilePlugin(WorkflowPlugin):
             key=self.file_key(self.input_filename), path=file_path, replace=True
         )
 
+    def check_directories_exist(self) -> None:
+        """Check that the custom target and temporary directories exist, if set"""
+        for directory in (self.custom_target_directory, self.temp_dir):
+            if directory and not Path(directory).is_dir():
+                raise ValueError(f"Directory {directory} does not exist.")
+
+    def temp_parent(self) -> str | None:
+        """Get the directory to create the temporary directory in, or None for the system default.
+
+        The intermediate files add up to twice the size of the input. The system default is
+        usually /tmp, which on Kubernetes is a small emptyDir: exceeding its size limit evicts
+        the whole DataIntegration pod. So the projects directory, on the volume holding the
+        input, is preferred.
+        """
+        if self.temp_dir:
+            return self.temp_dir
+        if self.projects_path.is_dir() and os.access(self.projects_path, os.W_OK):
+            return str(self.projects_path)
+        self.log.warning(
+            f"Directory {self.projects_path} is not available, so the intermediate files are "
+            "kept in the system's temporary directory."
+        )
+        return None
+
     def execute(
         self,
         # This task has no input ports, so it never reads inputs - but the
@@ -419,8 +463,7 @@ class SplitFilePlugin(WorkflowPlugin):
         context: ExecutionContext,
     ) -> None:
         """Execute plugin with temporary directory"""
-        if self.custom_target_directory and not Path(self.custom_target_directory).is_dir():
-            raise ValueError(f"Directory {self.custom_target_directory} does not exist.")
+        self.check_directories_exist()
 
         self.context = context
         context.report.update(ExecutionReport(entity_count=0, operation_desc="files generated"))
@@ -431,7 +474,9 @@ class SplitFilePlugin(WorkflowPlugin):
             )
             return
 
-        with TemporaryDirectory() as self.temp:
+        with TemporaryDirectory(
+            dir=self.temp_parent(), prefix=".cmem-plugin-splitfile-"
+        ) as self.temp:
             finished = self.execute_split()
 
         operation_desc = "file generated" if self.moved_files == 1 else "files generated"
